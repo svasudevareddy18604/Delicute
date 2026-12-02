@@ -1578,6 +1578,78 @@
     .card { transform: none !important; }
     h2 { opacity: 1; transform: none; }
   }
+
+  /* ===== PERF OVERRIDES ===== */
+body { background-attachment: scroll; }
+body::before { display: none; }
+.cursor-glow { display: none !important; }
+
+/* aurora: static, no blur filter (gradients are already soft) */
+.aurora i { filter: none; animation: none; opacity: .55; will-change: auto; }
+
+/* kill backdrop-filter everywhere, use solid-ish fills */
+header, .search-bar, .veg-pill, .cat-chips, .card, .filter-dropdown,
+.cart-section, .addon-modal-box, .addon-modal-footer, .addon-modal-overlay,
+#toast, .rs-icon {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+header { background: linear-gradient(110deg, #7C58D6, #AA8CE1 60%, #CDB4DC); }
+.search-bar, .veg-pill, .cat-chips, .filter-dropdown { background: rgba(255,255,255,.92); }
+.cart-section, .addon-modal-box, .addon-modal-footer { background: rgba(255,255,255,.97); }
+#toast { background: rgba(32,20,64,.95); }
+.addon-modal-overlay { background: rgba(26,18,46,.6); }
+
+/* cards: cheaper shadow, no permanent will-change */
+.card {
+  background: #fff;
+  will-change: auto;
+  box-shadow: 0 8px 18px -12px rgba(110,60,190,.45);
+}
+
+/* h2: static colour instead of animated gradient text */
+h2 { animation: none; background: none; color: #6D28D9; -webkit-text-fill-color: currentColor; }
+
+/* top pick: static gradient border, no @property animation */
+.card.top-pick {
+  animation: none;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #FFD700, #9B6BFF, #FFF3B0, #8A2BE2) border-box;
+  box-shadow: 0 10px 22px -12px rgba(255,193,7,.7);
+}
+.card.top-pick.in { animation: cardIn .6s var(--smooth) backwards; }
+.card.top-pick::after { animation: none; }
+
+/* search focus: static border */
+.search-bar:focus-within {
+  animation: none;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #FFD700, #9B6BFF, #FF8AD8) border-box;
+}
+
+/* card reveal without filter blur */
+.card.in { animation: cardIn .6s var(--smooth) backwards; }
+@keyframes cardIn {
+  from { opacity: 0; transform: perspective(900px) translateY(36px) scale(.94); }
+  to   { opacity: 1; transform: perspective(900px) translateY(0) scale(1); }
+}
+
+/* stop decorative infinite loops */
+header img, .cart-toggle, .track-order-btn, .track-order-btn::before,
+.anniversary-banner::before, .anniversary-text, .anniversary-icon,
+.rs-banner::before, .track-order-btn .track-dot { animation: none; }
+.cart-toggle.bump { animation: fabBump .65s var(--spring); }
+
+/* scroll bar driven directly by JS */
+.scroll-progress { transform: scaleX(0); will-change: transform; }
+
+/* skip rendering off-screen rows */
+.category-row-container { content-visibility: auto; contain-intrinsic-size: 0 340px; }
+
+/* mobile: drop 3D tilt and heavy hover */
+@media (hover: none) { .card { transform: none; } }
 </style>
 </head>
 <body>
@@ -2016,16 +2088,16 @@
       const progress = $('scrollProgress');
       let ticking = false;
       function onScroll() {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(function () {
-          const y = window.scrollY || 0;
-          const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-          root.style.setProperty('--p', Math.min(1, y / max).toFixed(4));
-          if (header) header.classList.toggle('scrolled', y > 24);
-          ticking = false;
-        });
-      }
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(function () {
+    const y = window.scrollY || 0;
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    progress.style.transform = 'scaleX(' + Math.min(1, y / max).toFixed(3) + ')';
+    if (header) header.classList.toggle('scrolled', y > 24);
+    ticking = false;
+  });
+}
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
 
@@ -2130,7 +2202,8 @@
           clearSkeletons();
           scanCards();
         });
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: false });
+[topPicks, menuCats].forEach(function (n) { if (n) mo.observe(n, { childList: true, subtree: true }); });
       scanCards();
 
       /* ---------- 5. 3D tilt + spotlight, ripple ---------- */
